@@ -1,0 +1,13 @@
+# never send keys or local builds into an image
+**/.env
+**/.env.*
+!**/.env.example
+.git
+node_modules
+server
+.expo
+dist
+web-build
+ios
+android
+*.log

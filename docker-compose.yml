@@ -1,0 +1,40 @@
+# Companion: one command starts everything.
+#
+#   docker compose up --build
+#
+# then open http://localhost:8080 (Chrome or Edge recommended for voice input).
+#
+# No keys are needed. The app talks to the hosted companion server (on Fly.io), which holds the
+# keys, so Claude replies and the natural voice work just as they do for everyone else. Without
+# internet it falls back to its built-in offline brain and the browser's voice.
+#
+# No .env file is needed. Optional: run the companion server here too, with your own keys or
+# none ("key not set"): copy .env.example to .env, set COMPANION_SERVER_URL=http://localhost:8787
+# and any keys, then run   docker compose --profile local-server up --build
+services:
+  app:
+    build:
+      context: .
+      args:
+        # blank: the hosted server, built into the app (src/lib/config.ts)
+        EXPO_PUBLIC_SERVER_URL: ${COMPANION_SERVER_URL:-}
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  server:
+    profiles: ["local-server"]
+    build: ./server
+    ports:
+      - "8787:8787"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
+      ELEVENLABS_MODEL: ${ELEVENLABS_MODEL:-eleven_v4_turbo}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped

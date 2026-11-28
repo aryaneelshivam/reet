@@ -7,19 +7,100 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.companion",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Your companion listens only while you hold or tap the mic. Speech is transcribed on your device.",
+        "NSContactsUsageDescription": "So you can say \"call Anna\" or \"text Sam\" and your companion finds the right number.",
+        "NSCalendarsUsageDescription": "So your companion can add events to your calendar when you ask.",
+        "NSCalendarsFullAccessUsageDescription": "So your companion can add events to your calendar when you ask.",
+        "NSRemindersUsageDescription": "So your companion can set reminders when you ask.",
+        "NSRemindersFullAccessUsageDescription": "So your companion can set reminders when you ask.",
+        "LSApplicationQueriesSchemes": [
+          "sms",
+          "tel",
+          "mailto",
+          "maps",
+          "calshow",
+          "photos-redirect",
+          "music",
+          "spotify",
+          "whatsapp",
+          "youtube",
+          "facetime"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1E1830",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.example.companion",
+      "permissions": [
+        "RECORD_AUDIO",
+        "READ_CONTACTS",
+        "READ_CALENDAR",
+        "WRITE_CALENDAR",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "VIBRATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Your companion listens only while you tap the mic. Speech is transcribed on your device."
+        }
+      ],
+      "expo-calendar",
+      "expo-contacts",
+      "expo-notifications",
+      "expo-asset",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "# The on-device AI (Cactus, via Nitro) and Whisper look their classes up by name from native code;\n# release builds must not strip or rename them.\n-keep class com.margelo.nitro.** { *; }\n-keep class com.rnwhisper.** { *; }"
+          }
+        }
+      ],
+      "./plugins/withLauncherQueries"
+    ],
+    "scheme": "companion",
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "99e4fed8-f63b-4ef3-8d13-9db415dc3a10"
+      }
+    },
+    "owner": "aryaneelshivamnew"
   }
 }
