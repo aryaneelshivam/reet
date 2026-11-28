@@ -19,7 +19,8 @@ services:
         # blank: the hosted server, built into the app (src/lib/config.ts)
         EXPO_PUBLIC_SERVER_URL: ${COMPANION_SERVER_URL:-}
     ports:
-      - "8080:80"
+      # http://localhost:8080; if that port is taken: APP_PORT=3000 docker compose up --build
+      - "${APP_PORT:-8080}:80"
     restart: unless-stopped
 
   server:

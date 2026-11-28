@@ -1,12 +1,86 @@
 # Companion
 
-## Run it with Docker (one command)
+An AI character companion for personal well-being: a friendly cartoon companion you talk to, who remembers what matters to you, keeps a mood journal, and checks in on you.
+
+## Quick start for evaluators
+
+You need **Docker** and about **5 minutes**. No API keys, accounts or `.env` file are needed.
+
+### Step 1. Install Docker
+
+- **Windows or Mac:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+  - On Windows, keep **"Use WSL 2 instead of Hyper-V"** ticked during installation, and restart the PC if it asks.
+- **Linux:** install [Docker Engine](https://docs.docker.com/engine/install/) and the [Compose plugin](https://docs.docker.com/compose/install/linux/).
+
+### Step 2. Start Docker
+
+1. **Windows or Mac:** open **Docker Desktop** and wait until it says **"Engine running"** (bottom left, green). This takes up to a minute the first time.
+2. Check that Docker is ready. Open a terminal (on Windows: **PowerShell**) and run:
+
+   ```bash
+   docker version
+   ```
+
+   You should see a **Client** section and a **Server** section. If the Server section shows an error, Docker isn't running yet: see [Troubleshooting](#troubleshooting).
+
+### Step 3. Get the code
+
+```bash
+git clone https://github.com/aryaneelshivam/reet.git
+cd reet
+```
+
+No Git? On the [GitHub page](https://github.com/aryaneelshivam/reet), click **Code → Download ZIP**, unzip it, and open a terminal in the unzipped folder.
+
+### Step 4. Start the app
+
+From inside the `reet` folder, run:
 
 ```bash
 docker compose up --build
 ```
 
-Then open **http://localhost:8080** (Chrome or Edge recommended: their speech recognition powers voice input on the web). The first build takes a few minutes.
+- **The first build takes about 3 to 5 minutes**: it downloads Node.js and nginx, installs packages and builds the web app. Later starts take seconds.
+- It's ready when the output stops at a line like `Configuration complete; ready for start up`.
+- Leave this terminal open: the app runs as long as the command does.
+
+### Step 5. Open it
+
+Go to **http://localhost:8080** in **Chrome** or **Edge**. They're recommended because their speech recognition powers voice input in the browser.
+
+You'll start with a short onboarding: name yourself, create and name your companion, pick a personality and a check-in time, and make a pinky promise.
+
+### Step 6. Things to try
+
+- **Tap the character:** they react. Press and hold to talk, if your browser allows the microphone.
+- **Chat:** tap the speech-bubble button (bottom right, next to the microphone), or swipe up, and tell them something personal, like *"My sister Priya has her interview on Monday."* A small toast shows what they remembered (*Met someone new · Priya*), and they'll ask how it went later.
+- **Commands:** *"remind me to call Maa at 6pm"* or *"remember that I love mango lassi"*.
+- **Dictate a note:** the notepad button (bottom, second from left). Your words become a note with important words highlighted.
+- **Menu (top left):** your notes, the mood journal with its charts and calendar heatmap, people, memories (see or delete anything it knows), and settings.
+- **Settings → Brain:** shows **Hosted server · connected**, and whether Claude replies and the natural voice are on.
+
+### Step 7. Stop it
+
+Press **Ctrl + C** in the terminal, then run:
+
+```bash
+docker compose down
+```
+
+### Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `error during connect ... //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified` (Windows) | **Docker Desktop isn't running.** Open Docker Desktop, wait for "Engine running", check with `docker version`, then run the command again. |
+| `Cannot connect to the Docker daemon` (Mac or Linux) | Same cause: start Docker Desktop, or on Linux run `sudo systemctl start docker`. |
+| Docker Desktop won't start on Windows | In Docker Desktop → Settings → General, turn on **"Use the WSL 2 based engine"**. If WSL is missing, run `wsl --install` in an Administrator PowerShell and restart. If it says virtualization is disabled, turn on **Intel VT-x / AMD SVM** in the PC's BIOS. |
+| Docker is in Windows containers mode | Right-click the Docker icon in the system tray → **Switch to Linux containers…** |
+| `docker: command not found`, or `compose` isn't a docker command | Docker or its Compose plugin isn't installed: see Step 1. |
+| `port is already allocated` / port 8080 in use | Use another port: on Mac or Linux `APP_PORT=3000 docker compose up --build`, in Windows PowerShell `$env:APP_PORT=3000; docker compose up --build`, then open http://localhost:3000. |
+| The build fails while downloading packages | Check your internet connection (a company proxy or VPN can block downloads) and run the command again. |
+| The page loads but the chat says *"Offline replies"* | The app couldn't reach the hosted server (no internet?). Everything still works with the built-in offline brain and the browser's voice. |
+
+## How it works without keys
 
 **No keys needed, and nothing to set up.** The app talks to the hosted companion server (on Fly.io), which holds the API keys, so you get the full experience: Claude replies, memory and follow-ups, and the natural ElevenLabs voice. It needs an internet connection; without one, the app keeps working with its built-in offline brain and the browser's voice.
 
@@ -19,7 +93,7 @@ Then open **http://localhost:8080** (Chrome or Edge recommended: their speech re
 
 Settings → Brain shows **Hosted server · connected**, and whether Claude replies and the natural voice are on.
 
-What runs: `app`, the Expo web build served by nginx on port 8080 (`Dockerfile`).
+What runs: `app`, the Expo web build served by nginx on port 8080 (`Dockerfile`; set `APP_PORT` to use another port).
 
 **Optional: run the companion server locally too.** To use your own keys, or none (the app then says **"key not set"** in Settings → Brain, Settings → Voice and the chat), copy `.env.example` to `.env` next to `docker-compose.yml`, set `COMPANION_SERVER_URL=http://localhost:8787`, replace any key placeholders you want to use (a key left as a placeholder counts as not set), and run:
 
@@ -31,7 +105,9 @@ This also starts `server`, the companion server on port 8787 (`server/Dockerfile
 
 Some features need the phone app rather than the browser: Whisper speech recognition, on-device AI models and native notifications. Build it with EAS (see "Running it → 2. Phone app" below).
 
-An AI character companion for personal well-being. You get a customisable cartoon companion, a person dressed in Indian attire, who:
+## About Companion
+
+You get a customisable cartoon companion, a person dressed in Indian attire, who:
 
 - **listens and talks** like a warm friend (text or voice), with a voice that adapts to your mood
 - **journals for you in the background**: moods, people, important dates, habits and memories are picked up from ordinary conversation (ambient logging)
