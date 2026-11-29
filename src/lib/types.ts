@@ -186,7 +186,8 @@ export interface UserProfile {
   metAt: number;
 }
 
-export type BrainMode = 'auto' | 'cloud' | 'onDevice' | 'offline';
+/** Replies always come from Claude through the companion server (kept as a field for older saves). */
+export type BrainMode = 'cloud';
 
 export interface Settings {
   brain: BrainMode;

@@ -132,7 +132,7 @@ export default function Onboarding() {
     name: () => `Say hello to ${pet}`,
     personality: () => `${PRESETS[Math.max(0, preset)].name} personality`,
     checkin: () => 'Daily check-ins',
-    ready: () => (getModelStatus().done ? 'Offline voice and brain' : 'Downloading in the background'),
+    ready: () => (getModelStatus().done ? 'I can hear you now' : 'Downloading in the background'),
   };
 
   const next = () => {
@@ -412,19 +412,19 @@ export default function Onboarding() {
     }
     case 'ready': {
       const pct = Math.round(models.progress * 100);
-      const busy = models.voice === 'downloading' || models.chat === 'downloading';
-      const failed = models.voice === 'failed' || models.chat === 'failed';
+      const busy = models.voice === 'downloading';
+      const failed = models.voice === 'failed';
       const started = busy || models.done || models.progress > 0;
       const tip = TIPS[tipAt];
       top = guide({
-            line: models.done ? `All set! I can hear you and think right on your phone now.` : started ? `Setting up my ears and my brain, so I work even offline. Here’s what we’ll do together…` : `One last bit of setup: a one-time download so I can hear you and think right on your phone, even offline.`,
+            line: models.done ? `All set! I can hear you now. Just hold me and talk.` : started ? `Setting up my ears, so I understand you right here on your phone. Here’s what we’ll do together…` : `One last bit of setup: a quick one-time download so I can hear you. Your voice is understood right on your phone.`,
             expr: models.done ? 'happy' : 'thinking',
             size: 140,
           });
       content = (
         <>
           <In delay={180}>
-            <Progress pct={models.done ? 100 : pct} started={started} done={models.done} voice={models.voice} chat={models.chat} />
+            <Progress pct={models.done ? 100 : pct} started={started} done={models.done} voice={models.voice} />
           </In>
           {started && !models.done ? (
             <In key={tipAt} y={12}>
@@ -437,7 +437,7 @@ export default function Onboarding() {
               </View>
             </In>
           ) : !started ? (
-            <Tip delay={500}>Around half a gigabyte, just once. Wi-Fi is best.</Tip>
+            <Tip delay={500}>About 60 MB, just once. Wi-Fi is best.</Tip>
           ) : null}
         </>
       );
@@ -573,8 +573,8 @@ function Dice({ onRoll }: { onRoll: () => void }) {
   );
 }
 
-/** The download bar, with a sheen while it runs and the two parts as milestones on it. */
-function Progress({ pct, started, done, voice, chat }: { pct: number; started: boolean; done: boolean; voice: string; chat: string }) {
+/** The download bar, with a sheen while it runs. */
+function Progress({ pct, started, done, voice }: { pct: number; started: boolean; done: boolean; voice: string }) {
   const t = useTheme();
   const [w, setW] = useState(0);
   const v = useRef(new Animated.Value(pct)).current;
@@ -602,8 +602,7 @@ function Progress({ pct, started, done, voice, chat }: { pct: number; started: b
         </Animated.View>
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {part('👂', 'Ears', voice)}
-        {part('🧠', 'Brain', chat)}
+        {part('👂', 'Ears: understanding your voice', voice)}
       </View>
     </View>
   );

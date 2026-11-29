@@ -176,11 +176,6 @@ export function buildContext(s: AppState, message = ''): { text: string; askAbou
   return { text, askAbout };
 }
 
-/** Persona and context in one prompt (on-device models). */
-export function buildSystemPrompt(s: AppState, message = ''): string {
-  return `${buildPersona(s)}\n\n${buildContext(s, message).text}`;
-}
-
 export function daysUntil(isoDate: string, recurring: boolean, now = new Date()): number {
   const [y, m, d] = isoDate.split('-').map(Number);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());

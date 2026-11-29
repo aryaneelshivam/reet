@@ -1,37 +1,39 @@
 import { extractHeuristic, type Extraction } from '../extract';
 import { applyExtraction, markFollowUps, openFollowUps } from '../journal';
 import { noticing } from '../learned';
-import { buildContext, buildPersona, buildSystemPrompt, expressionFor, sharesWords } from '../persona';
+import { buildContext, buildPersona, expressionFor, sharesWords } from '../persona';
 import { detectCrisis } from '../safety';
 import { addBond, capped, getState, setState, uid } from '../store';
-import { parseWhen } from '../timeparse';
 import { executeTool } from '../tools/actions';
-import { TOOLS, looksLikeCommand, parseCommand, type ToolCall, type ToolName } from '../tools/registry';
+import { parseCommand } from '../tools/registry';
 import type { ActionResult, ChatMessage, Expression, MoodEntry } from '../types';
-import { chatOnDevice, isChatReady, routeToolsOnDevice } from './cactus';
 import { chatCloud, cloudInfo, extractCloud, summarizeCloud } from './cloud';
-import { offlineReply } from './offline';
 
-export type ActiveBrain = 'cloud' | 'onDevice' | 'offline';
+/**
+ * Every reply comes from Claude (Sonnet 5.5) through the companion server; there is no model on
+ * the phone. When the server can't be reached, or has no Claude key, the companion says so plainly
+ * instead of inventing a reply. Phone commands are recognised by a rule-based parser on the phone,
+ * so reminders, calls, messages and the rest still work without the internet.
+ */
+export type CloudState = 'ok' | 'unreachable' | 'no-key' | 'no-server';
 
-let healthCache: { url: string; ok: boolean; at: number } | null = null;
+let healthCache: { url: string; state: CloudState; at: number } | null = null;
 
-export async function resolveBrain(): Promise<ActiveBrain> {
-  const { brain, serverUrl } = getState().settings;
-  if (brain === 'offline') return 'offline';
-  const cloudOk = async () => {
-    if (!serverUrl) return false;
-    if (healthCache && healthCache.url === serverUrl && Date.now() - healthCache.at < 60e3) return healthCache.ok;
-    // reachable and with its Claude key set; without the key, replies come from the phone
-    const info = await cloudInfo(serverUrl);
-    const ok = info.ok && info.chat;
-    healthCache = { url: serverUrl, ok, at: Date.now() };
-    return ok;
-  };
-  if (brain === 'cloud') return (await cloudOk()) ? 'cloud' : isChatReady() ? 'onDevice' : 'offline';
-  if (brain === 'onDevice') return isChatReady() ? 'onDevice' : 'offline';
-  if (await cloudOk()) return 'cloud';
-  return isChatReady() ? 'onDevice' : 'offline';
+export async function cloudState(): Promise<CloudState> {
+  const { serverUrl } = getState().settings;
+  if (!serverUrl) return 'no-server';
+  if (healthCache && healthCache.url === serverUrl && Date.now() - healthCache.at < (healthCache.state === 'ok' ? 60e3 : 15e3)) return healthCache.state;
+  const info = await cloudInfo(serverUrl);
+  const state: CloudState = !info.ok ? 'unreachable' : !info.chat ? 'no-key' : 'ok';
+  healthCache = { url: serverUrl, state, at: Date.now() };
+  return state;
+}
+
+/** What the companion says when Claude can't answer. */
+function cantReply(state: CloudState): string {
+  if (state === 'no-key') return "I can't think of a proper reply right now: the Claude key is not set on the companion server. Reminders, calls and messages still work, just ask.";
+  if (state === 'no-server') return "I'm not connected to my companion server yet, so I can't reply properly. Reminders, calls and messages still work, just ask.";
+  return "I can't reach the internet right now, so I can't reply properly. I'm still here: reminders, calls and messages work, and I'll be back to chatting once you're online.";
 }
 
 function pushMessage(m: Omit<ChatMessage, 'id' | 'at'>) {
@@ -76,32 +78,13 @@ async function maybeSummarize() {
   }
 }
 
-const KNOWN_TOOLS = new Set(TOOLS.map((t) => t.name).concat('forget', 'capture_thought'));
-
-async function routeCommand(text: string): Promise<ToolCall | null> {
-  const rule = parseCommand(text);
-  if (rule) return rule;
-  if (!looksLikeCommand(text)) return null;
-  try {
-    const calls = await routeToolsOnDevice(text, TOOLS);
-    const c = calls?.find((x) => KNOWN_TOOLS.has(x.name));
-    if (!c) return null;
-    const args: Record<string, string> = {};
-    for (const [k, v] of Object.entries(c.arguments)) args[k] = String(v);
-    // Tool models return "when" as natural language; normalise to ISO for the executors.
-    if (args.when) args.when = parseWhen(args.when)?.toISOString() ?? '';
-    return { name: c.name as ToolName, args };
-  } catch {
-    return null;
-  }
-}
-
 export interface TurnResult {
   reply: string;
   expression: Expression;
   action?: ActionResult;
   crisis: boolean;
-  brain: ActiveBrain | 'tools';
+  /** where the reply came from: Claude, a phone command, or a notice that Claude was unavailable */
+  brain: 'cloud' | 'tools' | 'unavailable';
 }
 
 /** One conversational turn: commands first, then conversation with ambient logging. */
@@ -111,7 +94,7 @@ export async function handleUtterance(text: string, source: MoodEntry['source'] 
   const crisis = detectCrisis(trimmed);
 
   if (!crisis) {
-    const call = await routeCommand(trimmed);
+    const call = parseCommand(trimmed);
     if (call) {
       const action = await executeTool(call);
       const reply = action.ok ? `${action.summary}${getState().character.personality.playfulness > 0.6 ? ' ✨' : '.'}` : `${action.summary}.`;
@@ -129,12 +112,12 @@ export async function handleUtterance(text: string, source: MoodEntry['source'] 
   const context = buildContext(s, trimmed);
   const open = openFollowUps(s);
   const previous = [...s.chat].reverse().find((m) => m.role === 'companion')?.text;
-  let brain = await resolveBrain();
+  const state = await cloudState();
   let reply = '';
   let ex: Extraction = heuristic;
 
-  try {
-    if (brain === 'cloud') {
+  if (state === 'ok') {
+    try {
       const [r, cloudEx] = await Promise.all([
         chatCloud(s.settings.serverUrl, buildPersona(s), context.text, history()),
         s.settings.ambientLogging
@@ -146,21 +129,17 @@ export async function handleUtterance(text: string, source: MoodEntry['source'] 
       ]);
       reply = r;
       ex = cloudEx;
-    } else if (brain === 'onDevice') {
-      reply = await chatOnDevice(buildSystemPrompt(s, trimmed), history());
+    } catch {
+      healthCache = null;
     }
-  } catch {
-    brain = 'offline';
   }
-  if (!reply) {
-    brain = 'offline';
-    reply = offlineReply(trimmed, heuristic, s);
-  }
+  const brain: TurnResult['brain'] = reply ? 'cloud' : 'unavailable';
+  if (!reply) reply = cantReply(state === 'ok' ? 'unreachable' : state);
 
   applyExtraction(ex, source, open);
   // a follow-up it just brought up isn't raised again for a couple of days
   markFollowUps(
-    context.askAbout.filter((f) => brain !== 'offline' && sharesWords(f.text, reply)).map((f) => f.id),
+    context.askAbout.filter((f) => brain === 'cloud' && sharesWords(f.text, reply)).map((f) => f.id),
     { askedAt: Date.now() },
   );
   pushMessage({ role: 'companion', text: reply });

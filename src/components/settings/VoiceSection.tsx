@@ -81,7 +81,6 @@ export function VoiceSection({ children }: { children?: ReactNode }) {
   const few = <T extends { id: string }>(list: T[], all: boolean, chosen?: string) => (all ? list : list.filter((v, i) => i < FEW || v.id === chosen));
 
   const hasNatural = natural.length > 0;
-  const keptOnPhone = !!settings.serverUrl && (settings.brain === 'offline' || settings.brain === 'onDevice');
 
   return (
     <Section label="Voice">
@@ -122,10 +121,8 @@ export function VoiceSection({ children }: { children?: ReactNode }) {
 
       <Pad>
         <Label>{hasNatural ? 'On-phone voice (offline)' : 'On-phone voice'}</Label>
-        {checking || hasNatural ? null : noKey && !keptOnPhone ? (
+        {checking || hasNatural ? null : noKey ? (
           <Note>Natural voice: key not set (ELEVENLABS_API_KEY on the companion server), so {c.name} speaks with this device's voice.</Note>
-        ) : keptOnPhone ? (
-          <Note>The natural voice is off in Offline and On-device modes, so what {c.name} says stays on this phone.</Note>
         ) : (
           <Note>The natural voice comes from the companion server; it isn’t reachable right now (no internet?), so {c.name} speaks with this device's voice.</Note>
         )}

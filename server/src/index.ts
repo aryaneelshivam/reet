@@ -38,7 +38,7 @@ function env(name: string): string | undefined {
 // the SDK reads ANTHROPIC_API_KEY itself: drop a placeholder so it isn't sent as a key
 if (process.env.ANTHROPIC_API_KEY !== undefined && !env('ANTHROPIC_API_KEY')) delete process.env.ANTHROPIC_API_KEY;
 
-const MODEL = env('COMPANION_MODEL') ?? 'claude-opus-5-5';
+const MODEL = env('COMPANION_MODEL') ?? 'claude-sonnet-5-5';
 const PORT = Number(env('PORT') ?? 8787);
 const TOKEN = env('COMPANION_TOKEN');
 const num = (v: string | undefined, d: number) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? d : Number(v));

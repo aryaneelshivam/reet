@@ -105,10 +105,10 @@ function release(u: Utterance) {
 /** What the server said it can do, re-checked every few minutes (or sooner after a failure). */
 let info: { url: string; voice: boolean; at: number; ttl: number } | null = null;
 
-/** The natural voice is used only where cloud replies are allowed: Offline / On-device mode keeps text on the phone. */
+/** The natural voice comes from the companion server, when it has a voice key. */
 async function naturalReady() {
-  const { serverUrl, brain } = getState().settings;
-  if (!serverUrl || brain === 'offline' || brain === 'onDevice') return false;
+  const { serverUrl } = getState().settings;
+  if (!serverUrl) return false;
   if (info && info.url === serverUrl && Date.now() - info.at < info.ttl) return info.voice;
   const r = await cloudInfo(serverUrl);
   info = { url: serverUrl, voice: r.voice, at: Date.now(), ttl: r.ok ? 5 * 60e3 : 30e3 };

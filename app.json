@@ -81,7 +81,7 @@
               "arm64-v8a"
             ],
             "usesCleartextTraffic": true,
-            "extraProguardRules": "# The on-device AI (Cactus, via Nitro) and Whisper look their classes up by name from native code;\n# release builds must not strip or rename them.\n-keep class com.margelo.nitro.** { *; }\n-keep class com.rnwhisper.** { *; }"
+            "extraProguardRules": "# Whisper (speech recognition) looks its classes up by name from native code;\n# release builds must not strip or rename them.\n-keep class com.rnwhisper.** { *; }"
           }
         }
       ],

@@ -5,8 +5,8 @@
 # then open http://localhost:8080 (Chrome or Edge recommended for voice input).
 #
 # No keys are needed. The app talks to the hosted companion server (on Fly.io), which holds the
-# keys, so Claude replies and the natural voice work just as they do for everyone else. Without
-# internet it falls back to its built-in offline brain and the browser's voice.
+# keys, so Claude Sonnet 5.5 replies and the natural voice work just as they do for everyone else.
+# Without internet the app says it can't reach Claude; phone commands and the browser's voice still work.
 #
 # No .env file is needed. Optional: run the companion server here too, with your own keys or
 # none ("key not set"): copy .env.example to .env, set COMPANION_SERVER_URL=http://localhost:8787
@@ -33,6 +33,7 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
       ELEVENLABS_MODEL: ${ELEVENLABS_MODEL:-eleven_v4_turbo}
+      COMPANION_MODEL: ${COMPANION_MODEL:-claude-sonnet-5-5}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s

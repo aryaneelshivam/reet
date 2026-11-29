@@ -6,29 +6,19 @@ import { Label, Note, Pad } from '../../components/settings/parts';
 import { VoiceSection } from '../../components/settings/VoiceSection';
 import { type, useTheme } from '../../components/theme';
 import { Button, Chip, Field, ListRow, Row, Columns, Screen, Section, toast, ToggleRow } from '../../components/ui';
-import { resolveBrain, type ActiveBrain } from '../../lib/brain';
 import { cloudInfo } from '../../lib/brain/cloud';
 import { DEFAULT_SERVER, isHosted } from '../../lib/config';
 import { scheduleNudges } from '../../lib/proactive';
 import { resetState, setState, useStore } from '../../lib/store';
-import type { BrainMode } from '../../lib/types';
 import { startDownloads, useModelStatus, type Part } from '../../lib/models';
 import { sttSupported } from '../../lib/voice/stt';
 
-const BRAIN_LABEL: Record<ActiveBrain, string> = { cloud: 'Cloud (Claude)', onDevice: 'On-device', offline: 'Offline basics' };
-const BRAIN_MODES: { id: BrainMode; label: string }[] = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'cloud', label: 'Cloud' },
-  { id: 'onDevice', label: 'On-device' },
-  { id: 'offline', label: 'Offline' },
-];
 
 export default function Settings() {
   const t = useTheme();
   const settings = useStore((s) => s.settings);
   const c = useStore((s) => s.character);
   const checkInHour = useStore((s) => s.user.checkInHour);
-  const [active, setActive] = useState<ActiveBrain>();
   const [server, setServer] = useState(settings.serverUrl);
   const [serverOk, setServerOk] = useState<boolean>();
   // the hosted server needs nothing from them: the address field only opens for a different one
@@ -38,10 +28,9 @@ export default function Settings() {
   const models = useModelStatus();
 
   useEffect(() => {
-    resolveBrain().then(setActive);
     if (settings.serverUrl) cloudInfo(settings.serverUrl).then(setKeys);
     else setKeys(undefined);
-  }, [settings.brain, settings.serverUrl]);
+  }, [settings.serverUrl]);
 
   const upd = (patch: Partial<typeof settings>) => setState((s) => ({ settings: { ...s.settings, ...patch } }));
   const updChar = (patch: Partial<typeof c>) => setState((s) => ({ character: { ...s.character, ...patch } }));
@@ -99,7 +88,11 @@ export default function Settings() {
 
             <VoiceSection>
               {Platform.OS !== 'web' ? (
-                <Note>Voice model (listening): {partText(models.voice, models.progress)}</Note>
+                <>
+                  <Note>Voice model (listening): {partText(models.voice, models.progress)}</Note>
+                  {/* only when it's waiting for Wi-Fi or failed: let them fetch it now anyway */}
+                  {!models.done && models.voice !== 'downloading' ? <Button label="Download now" kind="secondary" onPress={() => startDownloads()} /> : null}
+                </>
               ) : !sttSupported ? (
                 <Note>This browser has no speech recognition. Try Chrome or the phone app.</Note>
               ) : null}
@@ -144,14 +137,9 @@ export default function Settings() {
         right={
           <>
             <Section label="Brain">
-              <ListRow first title="Thinking with" right={<Text style={[type.body, { color: t.sub }]}>{active ? BRAIN_LABEL[active] : '…'}</Text>} />
+              <ListRow first title="Thinking with" right={<Text style={[type.body, { color: t.sub }]}>Claude Sonnet 5.5</Text>} />
               <Pad>
-                <Row>
-                  {BRAIN_MODES.map((b) => (
-                    <Chip key={b.id} label={b.label} active={settings.brain === b.id} onPress={() => upd({ brain: b.id })} />
-                  ))}
-                </Row>
-                <Note>Auto uses the cloud when the companion server is reachable, then on-device models, then built-in offline replies. Phone commands always run on-device.</Note>
+                <Note>Replies come from Claude Sonnet 5.5 through the companion server. Phone commands (reminders, calls, messages, apps) are understood on the phone and work without the internet.</Note>
                 <Label>Companion server</Label>
                 {custom ? (
                   <>
@@ -171,32 +159,22 @@ export default function Settings() {
                 {keys ? (
                   !keys.ok ? (
                     <Note>
-                      {isHosted(settings.serverUrl) ? 'Can’t reach it right now (no internet?).' : 'Server not reachable.'} Replies use {Platform.OS === 'web' ? 'the built-in offline brain' : 'the on-device brain'} until
-                      it is.
+                      {isHosted(settings.serverUrl) ? 'Can’t reach it right now (no internet?).' : 'Server not reachable.'} {c.name} can’t reply properly until it is, but phone commands still work.
                     </Note>
                   ) : (
                     <>
-                      <KeyLine hosted={isHosted(settings.serverUrl)} on={keys.chat} label="Claude replies" env="ANTHROPIC_API_KEY" off="replies use the built-in offline brain" />
+                      <KeyLine hosted={isHosted(settings.serverUrl)} on={keys.chat} label="Claude replies" env="ANTHROPIC_API_KEY" off={`${c.name} can’t reply properly`} />
                       <KeyLine hosted={isHosted(settings.serverUrl)} on={keys.voice} label="Natural voice" env="ELEVENLABS_API_KEY" off="replies use this device's voice" />
                     </>
                   )
                 ) : null}
-                {models.chat === 'unsupported' ? (
-                  <Note>On-device models run in the iOS and Android app, not on web.</Note>
-                ) : (
-                  <>
-                    <Note>Offline brain: {partText(models.chat, models.progress)}</Note>
-                    {/* only when something's waiting for Wi-Fi or failed: let them fetch it now anyway */}
-                    {!models.done && models.voice !== 'downloading' && models.chat !== 'downloading' ? <Button label="Download now" kind="secondary" onPress={() => startDownloads()} /> : null}
-                  </>
-                )}
               </Pad>
             </Section>
 
             <Section label="Privacy">
               <Pad first>
                 <Note>
-                  Everything is stored only on this phone. Voice is transcribed on your phone. In cloud mode, your messages go to the companion server, which sends them to Claude to write replies; with a natural voice,
+                  Everything is stored only on this phone. Voice is transcribed on your phone. Your messages go to the companion server, which sends them to Claude to write replies; with a natural voice,
                   the server also sends each reply to its voice service to be spoken. Nothing is used for advertising.
                 </Note>
               </Pad>

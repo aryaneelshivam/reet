@@ -72,13 +72,13 @@ export default function Together() {
   // Character-only by default. Swipe up (or the screen-reader action) opens the chat panel.
   const [expanded, setExpanded] = useState(false);
   const [focused, setFocused] = useState(false);
-  // when the chat opens: is Claude available, or are replies coming from the offline brain?
+  // when the chat opens: is Claude reachable?
   const serverUrl = useStore((s) => s.settings.serverUrl);
   const [replyNote, setReplyNote] = useState<string>();
   useEffect(() => {
     if (!expanded) return;
-    if (!serverUrl) return setReplyNote('Offline replies · no companion server set');
-    cloudInfo(serverUrl).then((i) => setReplyNote(!i.ok ? 'Offline replies · companion server not reachable' : !i.chat ? 'Offline replies · Claude key not set' : undefined));
+    if (!serverUrl) return setReplyNote('No companion server set · replies unavailable');
+    cloudInfo(serverUrl).then((i) => setReplyNote(!i.ok ? 'Can’t reach Claude · check your internet' : !i.chat ? 'Claude key not set on the server' : undefined));
   }, [expanded, serverUrl]);
   const closeChat = useCallback(() => setExpanded(false), []);
   const [react, setReact] = useState<Reaction>();
@@ -101,12 +101,12 @@ export default function Together() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The one-time downloads (voice and offline brain) finished in the background: say so, once.
+  // The one-time voice download finished in the background: say so, once.
   const models = useModelStatus();
   useEffect(() => {
     if (!models.done || models.announced) return;
     markAnnounced();
-    const line = `Good news, ${getState().user.name || 'friend'}! I'm all set now. Hold me to talk, and I can think right here on your phone, even offline.`;
+    const line = `Good news, ${getState().user.name || 'friend'}! I'm all set now. Hold me and talk any time, I can hear you.`;
     setState((s) => ({ chat: capped([...s.chat, { id: uid(), role: 'companion', text: line, at: Date.now() }], 400) }));
     play('cheer');
     say(line, 'happy');

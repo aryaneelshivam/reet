@@ -31,7 +31,7 @@ export const initialState: AppState = {
   followUps: [],
   story: { summary: '', upTo: 0, updatedAt: 0 },
   settings: {
-    brain: 'auto',
+    brain: 'cloud',
     // a build can point at its companion server (docker-compose sets this; see README)
     serverUrl: DEFAULT_SERVER,
     serverChosen: true,
@@ -72,7 +72,7 @@ export async function hydrate(): Promise<void> {
         character: migrateCharacter(saved.character ?? {}),
         user: { ...initialState.user, ...saved.user },
         // (installs from before this flag existed haven't settled their address yet)
-        settings: withServer({ ...initialState.settings, ...saved.settings, serverChosen: saved.settings?.serverChosen ?? false }),
+        settings: withServer({ ...initialState.settings, ...saved.settings, brain: 'cloud', serverChosen: saved.settings?.serverChosen ?? false }),
       };
     }
   } catch {

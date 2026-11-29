@@ -78,17 +78,17 @@ docker compose down
 | `docker: command not found`, or `compose` isn't a docker command | Docker or its Compose plugin isn't installed: see Step 1. |
 | `port is already allocated` / port 8080 in use | Use another port: on Mac or Linux `APP_PORT=3000 docker compose up --build`, in Windows PowerShell `$env:APP_PORT=3000; docker compose up --build`, then open http://localhost:3000. |
 | The build fails while downloading packages | Check your internet connection (a company proxy or VPN can block downloads) and run the command again. |
-| The page loads but the chat says *"Offline replies"* | The app couldn't reach the hosted server (no internet?). Everything still works with the built-in offline brain and the browser's voice. |
+| The chat says *"Can’t reach Claude"* | The app couldn't reach the hosted server (no internet?). Replies need it; phone commands, notes, the mood journal and the browser's voice still work. |
 
 ## How it works without keys
 
-**No keys needed, and nothing to set up.** The app talks to the hosted companion server (on Fly.io), which holds the API keys, so you get the full experience: Claude replies, memory and follow-ups, and the natural ElevenLabs voice. It needs an internet connection; without one, the app keeps working with its built-in offline brain and the browser's voice.
+**No keys needed, and nothing to set up.** The app talks to the hosted companion server (on Fly.io), which holds the API keys, so you get the full experience: Claude replies, memory and follow-ups, and the natural ElevenLabs voice. Replies come from Claude Sonnet 5.5, so they need an internet connection; without one, the companion says it can't reach Claude, and everything else (reminders and other commands, notes, the mood journal, the character) keeps working.
 
 | Feature | Online (hosted server) | Offline |
 |---|---|---|
-| Replies | Claude | Built-in offline brain |
+| Replies | Claude Sonnet 5.5 | A short note that Claude can't be reached |
 | Speaking aloud | Natural ElevenLabs voice | The browser's voice |
-| Memory, follow-ups, story so far | Claude-powered | On-device pattern matching |
+| Memory, follow-ups, story so far | Claude-powered | Simple pattern matching on the device |
 | Character, animations, onboarding, avatar editor, dictation, notes with highlights, mood journal and charts, reminders, check-ins | ✔ | ✔ |
 
 Settings → Brain shows **Hosted server · connected**, and whether Claude replies and the natural voice are on.
@@ -103,7 +103,7 @@ docker compose --profile local-server up --build
 
 This also starts `server`, the companion server on port 8787 (`server/Dockerfile`).
 
-Some features need the phone app rather than the browser: Whisper speech recognition, on-device AI models and native notifications. Build it with EAS (see "Running it → 2. Phone app" below).
+Some features need the phone app rather than the browser: Whisper speech recognition and native notifications. Build it with EAS (see "Running it → 2. Phone app" below).
 
 ## About Companion
 
@@ -135,7 +135,6 @@ src/app/            Expo Router screens
 src/lib/
   brain/index.ts    one conversational turn: command routing → conversation → ambient logging
   brain/cloud.ts    talks to /server (Claude), app never holds an API key
-  brain/cactus.*.ts on-device LLM + tool calling via Cactus (Needle model when the registry has one)
   brain/offline.ts  rule-based replies so it always answers
   tools/registry.ts tool schemas + instant deterministic command parser
   tools/actions.ts  executors: Linking (apps/calls/SMS), expo-contacts, expo-calendar, expo-notifications
@@ -144,10 +143,10 @@ src/lib/
   extract.ts        heuristic ambient extraction (moods, people, dates, habits, memories)
   proactive.ts      unprompted thoughts, milestones, scheduled check-ins
   safety.ts         crisis detection + helplines
-server/             Node proxy to Claude (claude-opus-5-5): /chat and /extract (structured output)
+server/             Node proxy to Claude (claude-sonnet-5-5): /chat and /extract (structured output)
 ```
 
-**Brain fallback order (Settings → Brain → auto):** your companion server (Claude) → on-device Cactus model → offline rule-based replies. Phone commands never go to the cloud: they're parsed instantly by `parseCommand`, with the on-device tool model as a backup for phrasing the rules miss.
+**One brain: Claude Sonnet 5.5.** Every reply comes from Claude through the companion server; there is no AI model on the phone. If the server can't be reached (or has no Claude key), the companion says so instead of inventing a reply. Phone commands never go to the cloud: they're parsed instantly on the phone by `parseCommand`.
 
 ## Running it
 
@@ -161,11 +160,11 @@ npm install
 npx expo start --web
 ```
 
-Chat, onboarding, journal, people map, memories and offline replies all work. Voice input uses the browser's recogniser (Chrome or Edge). Calls, SMS, calendar, notifications and on-device models need the phone app.
+Chat, onboarding, journal, people map, memories and offline replies all work. Voice input uses the browser's recogniser (Chrome or Edge). Calls, SMS, calendar and notifications need the phone app.
 
 ### 2. Phone app (full features)
 
-whisper.rn, Cactus and the device APIs are native modules, so **Expo Go will not work**. You need a development build. `eas.json` is already configured (profiles: `development`, `development-simulator`, `preview`, `production`).
+whisper.rn and the device APIs are native modules, so **Expo Go will not work**. You need a development build. `eas.json` is already configured (profiles: `development`, `development-simulator`, `preview`, `production`).
 
 Build in the cloud (no Xcode needed), one time:
 
@@ -203,8 +202,7 @@ npx expo run:ios
 
 Then, in the app, open **Settings** and:
 
-- **Download voice model** (whisper `ggml-base.en`, about 142 MB) for on-device speech recognition.
-- **Download on-device models** (Cactus) for offline chat and command understanding.
+- **Download voice model** (whisper `ggml-base.en-q5_1`, about 57 MB) for on-device speech recognition. It is the only download.
 - Optionally connect the **companion server** for the best conversation quality.
 
 ### 3. Companion server (Claude)
@@ -219,7 +217,7 @@ Put your keys in `server/.env`: copy `server/.env.example` to `server/.env` and 
 npm --prefix server start
 ```
 
-Put `http://<your-computer's-LAN-IP>:8787` in Settings → Brain → Companion server URL. It uses `claude-opus-5-5` at low effort for snappy replies, caches the persona prompt, and has server-side refusal fallbacks enabled (`fallbacks: "default"`).
+Put `http://<your-computer's-LAN-IP>:8787` in Settings → Brain → Companion server URL. It uses `claude-sonnet-5-5` (set `COMPANION_MODEL` to change it) at low effort for snappy replies, caches the persona prompt, and has server-side refusal fallbacks enabled (`fallbacks: "default"`).
 
 ### 4. Hosting the server for everyone (Fly.io)
 
@@ -239,7 +237,7 @@ The server is then at `https://<unique-name>.fly.dev`. Updates are just `fly dep
 
 **How the app finds it.** The hosted address and its access token are built into every build (release, dev and web) in `src/lib/config.ts`, so nobody has to enter anything. A build can point elsewhere with `EXPO_PUBLIC_SERVER_URL` (the Docker setup points at its own local server), and Settings → Brain → Companion server → Change takes another address. Installs with no address switch to the hosted one, and so, once, does an old local-network address from testing. The token is sent only to the hosted server.
 
-**What protects your keys.** The token keeps out casual traffic, but anything built into an app can be dug out of it, so the real protection is the server's rate limits: per phone (an anonymous random id the app makes on first use) 40 requests a minute and 1,500 a day, and per network IP 300 a minute and 15,000 a day (looser, because many phones on a mobile network share an IP). Change them with the `RATE_DEVICE_MINUTE`, `RATE_DEVICE_DAY`, `RATE_IP_MINUTE` and `RATE_IP_DAY` secrets (0 turns one off). A phone that hits a limit falls back to the offline brain and the phone's own voice until it resets. Also set a monthly spend limit in the Anthropic and ElevenLabs consoles.
+**What protects your keys.** The token keeps out casual traffic, but anything built into an app can be dug out of it, so the real protection is the server's rate limits: per phone (an anonymous random id the app makes on first use) 40 requests a minute and 1,500 a day, and per network IP 300 a minute and 15,000 a day (looser, because many phones on a mobile network share an IP). Change them with the `RATE_DEVICE_MINUTE`, `RATE_DEVICE_DAY`, `RATE_IP_MINUTE` and `RATE_IP_DAY` secrets (0 turns one off). A phone that hits a limit is told it can't reach Claude, and uses the phone's own voice, until the limit resets. Also set a monthly spend limit in the Anthropic and ElevenLabs consoles.
 
 ## Talking to it (voice)
 
@@ -323,7 +321,6 @@ Everything in the editor is Indian attire and adornment:
 |---|---|---|
 | whisper.cpp | `whisper.rn` (official RN binding of whisper.cpp) | 16 kHz mono PCM captured with `expo-audio`'s stream API, saved to WAV, and transcribed on-device. |
 | gTTS | `expo-speech` (system TTS) | gTTS is a Python library that calls Google's servers. System TTS works offline, keeps audio on the phone, and lets the voice adapt pitch/rate per mood. A cloud voice can be added server-side later. |
-| Needle by Cactus Compute | `cactus-react-native` with tool calling | At runtime the app looks in the Cactus model registry for a Needle model and uses it for commands; if none is listed it falls back to Cactus's default model. Cactus's docs show Needle via Python (`cactus-needle`), so check that the RN registry includes it. |
 
 ## Safety
 
@@ -337,7 +334,6 @@ Everything in the editor is Indian attire and adornment:
 - iOS/Android home-screen widget and Siri/Assistant shortcuts for capture without opening the app (the `companion://capture` deep link is ready for them).
 - Wake-word / always-listening mode.
 - Encrypting local storage (e.g. SQLCipher or expo-secure-store for a key).
-- Not yet run on a physical device: native voice, Cactus and device actions are typechecked against the installed SDKs, but untested on hardware.
 
 ## Natural voice
 
@@ -355,7 +351,7 @@ How it behaves:
 
 - The voice works without `ANTHROPIC_API_KEY` too, so you can run the server for the voice alone.
 - The companion's mood shapes the delivery: livelier when happy, calmer and slower when concerned or sad.
-- It is used only in Auto and Cloud modes. Offline and On-device modes keep everything on the phone and use the best on-phone voice, at its natural pitch.
+- When the server can't be reached, the phone uses its best built-in voice, at its natural pitch.
 - If the server can't be reached, the app falls back to the on-phone voice.
 
 Privacy and cost: with the natural voice on, each reply's text goes from your server to ElevenLabs to be spoken. ElevenLabs bills per character, so check your plan.
