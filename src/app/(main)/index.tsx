@@ -104,14 +104,15 @@ export default function Together() {
   // The one-time voice download finished in the background: say so, once.
   const models = useModelStatus();
   useEffect(() => {
-    if (!models.done || models.announced) return;
+    // wait until the saved state is read, or it would announce again on every launch
+    if (!models.loaded || !models.done || models.announced) return;
     markAnnounced();
     const line = `Good news, ${getState().user.name || 'friend'}! I'm all set now. Hold me and talk any time, I can hear you.`;
     setState((s) => ({ chat: capped([...s.chat, { id: uid(), role: 'companion', text: line, at: Date.now() }], 400) }));
     play('cheer');
     say(line, 'happy');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [models.done, models.announced]);
+  }, [models.loaded, models.done, models.announced]);
 
   // With no text on screen, problems are spoken.
   useEffect(() => {

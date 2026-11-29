@@ -10,8 +10,9 @@ export interface ModelStatus {
   progress: number;
   done: boolean;
   announced: boolean;
+  loaded: boolean;
 }
-const status: ModelStatus = { voice: 'unsupported', progress: 1, done: true, announced: true };
+const status: ModelStatus = { voice: 'unsupported', progress: 1, done: true, announced: true, loaded: true };
 export const getModelStatus = () => status;
 export const useModelStatus = (): ModelStatus => useSyncExternalStore(() => () => {}, () => status, () => status);
 export async function onWifi() {

@@ -19,11 +19,13 @@ export interface ModelStatus {
   done: boolean;
   /** the character has already said it's ready */
   announced: boolean;
+  /** the saved state (incl. `announced`) has been read: nothing may announce before this */
+  loaded: boolean;
 }
 
 const KEY = 'companion/models/v1';
 
-let status: ModelStatus = { voice: whisperModelReady() ? 'ready' : 'waiting', progress: 0, done: false, announced: false };
+let status: ModelStatus = { voice: whisperModelReady() ? 'ready' : 'waiting', progress: 0, done: false, announced: false, loaded: false };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<ModelStatus>) => {
   const next = { ...status, ...patch };
@@ -62,7 +64,7 @@ let loaded: Promise<void> | null = null;
 export function loadModels(): Promise<void> {
   loaded ??= (async () => {
     const saved = JSON.parse((await AsyncStorage.getItem(KEY).catch(() => null)) ?? '{}') as { announced?: boolean };
-    set({ announced: !!saved.announced, voice: whisperModelReady() ? 'ready' : status.voice });
+    set({ announced: !!saved.announced, voice: whisperModelReady() ? 'ready' : status.voice, loaded: true });
   })();
   return loaded;
 }
